@@ -1,0 +1,67 @@
+Sub SalvarComoEML()
+    Dim oMail As Outlook.MailItem
+    Dim objSelected As Outlook.Selection
+    Dim salvarCaminho As String
+    Dim nomeArquivo As String
+    Dim fso As Object
+    Dim tempPath As String
+    Dim i As Integer
+    Dim caractere As String
+    Dim nomeLimpo As String
+    
+    ' Define o caminho da Área de Trabalho (Desktop)
+    salvarCaminho = CreateObject("WScript.Shell").SpecialFolders("Desktop") & "\"
+    
+    Set objSelected = Application.ActiveExplorer.Selection
+    
+    If objSelected.Count > 0 Then
+        If TypeOf objSelected.Item(1) Is MailItem Then
+            Set oMail = objSelected.Item(1)
+            nomeArquivo = oMail.Subject
+            
+            ' Força um nome padrão caso o assunto esteja totalmente vazio
+            If Trim(nomeArquivo) = "" Then nomeArquivo = "Email_Sem_Assunto"
+            
+            ' Remove rigidamente qualquer caractere especial ou proibido pelo Windows
+            For i = 1 To Len(nomeArquivo)
+                caractere = Mid(nomeArquivo, i, 1)
+                If InStr(1, "abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyz0123456789 -_", LCase(caractere)) > 0 Then
+                    nomeLimpo = nomeLimpo & caractere
+                Else
+                    nomeLimpo = nomeLimpo & "-"
+                End If
+            Next i
+            
+            ' Evita erros de caminhos muito longos limitando o nome a 60 caracteres
+            If Len(nomeLimpo) > 60 Then
+                nomeLimpo = Left(nomeLimpo, 60)
+            End If
+            nomeLimpo = Trim(nomeLimpo)
+            
+            ' Define caminhos de salvamento limpos
+            tempPath = salvarCaminho & nomeLimpo & ".mht"
+            
+            On Error GoTo TratarErro
+            ' Salva a estrutura
+            oMail.SaveAs tempPath, olMHTML
+            
+            ' Converte para .eml mudando a extensão
+            Set fso = CreateObject("Scripting.FileSystemObject")
+            If fso.FileExists(tempPath) Then
+                If fso.FileExists(salvarCaminho & nomeLimpo & ".eml") Then
+                    fso.DeleteFile salvarCaminho & nomeLimpo & ".eml"
+                End If
+                fso.MoveFile tempPath, salvarCaminho & nomeLimpo & ".eml"
+                MsgBox "E-mail convertido para .EML e salvo na Área de Trabalho!", vbInformation, "Sucesso!"
+            Else
+                MsgBox "Erro ao gerar o arquivo temporário.", vbCritical, "Erro"
+            End If
+        End If
+    Else
+        MsgBox "Por favor, selecione um e-mail antes de clicar.", vbExclamation, "Aviso"
+    End If
+    Exit Sub
+
+TratarErro:
+    MsgBox "Erro ao salvar o arquivo: " & Err.Description & vbCrLf & "Tente renomear o assunto do e-mail temporariamente ou contate o suporte.", vbCritical, "Erro de Execução"
+End Sub
